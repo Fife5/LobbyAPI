@@ -1,0 +1,6 @@
+@LobbyAPI_HostAddress = http://localhost:5271
+
+GET {{LobbyAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
