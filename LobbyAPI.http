@@ -1,6 +1,44 @@
-@LobbyAPI_HostAddress = http://localhost:5271
+@LobbyAPI_HostAddress = https://localhost:7228
 
-GET {{LobbyAPI_HostAddress}}/weatherforecast/
-Accept: application/json
+
+POST {{LobbyAPI_HostAddress}}/lobbies
+Content-Type:application/json
+{
+    "Name": "myLobby",
+    "MaxPlayers": 5
+}
+###
+
+GET {{LobbyAPI_HostAddress}}/lobbies/all
 
 ###
+
+
+GET {{LobbyAPI_HostAddress}}/lobbies/1
+
+###
+
+
+POST {{LobbyAPI_HostAddress}}/lobbies/1/join
+Content-Type:application/json
+{
+    "Name": "John Doe"
+}
+###
+
+POST {{LobbyAPI_HostAddress}}/lobbies/1/join
+Content-Type:application/json
+{
+    "Name": "Jane Doe"
+}
+###
+
+
+POST {{LobbyAPI_HostAddress}}/lobbies/1/leave
+Content-Type:application/json
+{
+    "Name": "John Doe"
+}
+###
+
+
