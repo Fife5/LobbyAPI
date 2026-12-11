@@ -1,11 +1,14 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using static LobbyService;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 //Create in mem
 builder.Services.AddDbContext<LobbyDb>(opt => opt.UseInMemoryDatabase("TodoList"));
 builder.Services.AddOpenApi();
+
+//builder.Services.AddScoped<LobbyDb>();
+builder.Services.AddScoped<LobbyService>();
 
 WebApplication app = builder.Build();
 
@@ -19,73 +22,65 @@ if (app.Environment.IsDevelopment())
 var lobbyItems = app.MapGroup("/lobbies");
 
 lobbyItems.MapPost("/", CreateLobby);
+lobbyItems.MapDelete("/delete/{id}", DeleteLobby);
 lobbyItems.MapGet("/all", GetLobbies);
 lobbyItems.Map("/{id}", FindLobby);
 lobbyItems.MapPost("/{id}/join", JoinLobby);
 lobbyItems.MapPost("/{id}/leave", LeaveLobby);
 
-static async Task<IResult> CreateLobby(CreateLobbyRequestDTO lobbyDTO, LobbyDb db)
-{
-    var lobbyItem = new Lobby
-    {
-        Name = lobbyDTO.Name,
-        MaxPlayers = lobbyDTO.MaxPlayers,
-        CurrentPlayers = 0,
-        Creation = DateTime.UtcNow
-    };
 
-    db.Lobbies.Add(lobbyItem);
-    await db.SaveChangesAsync();
+static async Task<IResult> CreateLobby(CreateLobbyRequestDTO lobbyDTO, LobbyService lobbies)
+{
+    Lobby lobbyItem = await lobbies.CreateLobbyAsync(lobbyDTO);
 
     return TypedResults.Created($"/lobby/{lobbyItem.Id}");
 }
 
-static async Task<IResult> GetLobbies(LobbyDb db)
+static async Task<IResult> DeleteLobby(int id, LobbyService lobbies)
 {
-    return TypedResults.Ok(await db.Lobbies.Select(x => new GetLobbyResponseDTO(x)).ToArrayAsync());
+    bool result = await lobbies.DeleteLobbyAsync(id);
+    return (result is true) ? TypedResults.Ok() : TypedResults.NotFound();
 }
 
-static async Task<IResult> FindLobby(int id, LobbyDb db)
+static async Task<IResult> GetLobbies(LobbyService lobbies)
 {
-    return await db.Lobbies.FindAsync(id)
-        is Lobby lobby
-            ? TypedResults.Ok(new GetLobbyResponseDTO(lobby))
-            : TypedResults.NotFound();
+    var result = await lobbies.GetLobbiesAsync();
+    return TypedResults.Ok(result);
 }
 
-static async Task<IResult> JoinLobby(int id, PlayerCreationDTO newPlayer, LobbyDb db)
+static async Task<IResult> FindLobby(int id, LobbyService lobbies)
 {
-    var lobby = await db.Lobbies.Include(l => l.Players).FirstOrDefaultAsync(p => p.Id == id);
+    var result = await lobbies.GetLobbyAsync(id);
 
-    if (lobby is null) return TypedResults.NotFound();
-    if (lobby.MaxPlayers == lobby.CurrentPlayers) return TypedResults.Conflict("Server full");
-
-    if (lobby.Players.Any(u => u.Name == newPlayer.Name)) return TypedResults.Conflict("Server contains player with same name");
-    else lobby.Players.Add(newPlayer);
-
-    lobby.CurrentPlayers += 1;
-
-    await db.SaveChangesAsync();
-
-    return TypedResults.NoContent();
+    if (result != null) return TypedResults.Ok(result);
+    else return TypedResults.NotFound();
 }
 
-static async Task<IResult> LeaveLobby(int id, PlayerCreationDTO player, LobbyDb db)
+static async Task<IResult> JoinLobby(int id, PlayerCreationDTO player, LobbyService lobbies)
 {
-    var lobby = await db.Lobbies.Include(l => l.Players).FirstOrDefaultAsync(p => p.Id == id);
+    var result = await lobbies.JoinLobbyAsync(id, player);
 
-    if (lobby is null) return TypedResults.NotFound();
+    return result switch
+    {
+        JoinResult.JoinedLobby => TypedResults.NoContent(),
+        JoinResult.LobbyNotFound => TypedResults.NotFound("Lobby not found"),
+        JoinResult.LobbyFull => TypedResults.Conflict("Server full"),
+        JoinResult.NameTaken => TypedResults.Conflict("Server contains player with same name"),
+        _ => TypedResults.StatusCode(500)
+    };
+}
 
-    PlayerCreationDTO? foundUser = lobby.Players.FirstOrDefault(u => u.Name == player.Name);
-    if (foundUser != null) lobby.Players.Remove(foundUser);
-    else return TypedResults.Conflict("Player not found");
-    
+static async Task<IResult> LeaveLobby(int id, PlayerCreationDTO player, LobbyService lobbies)
+{
+    var result = await lobbies.LeaveLobbyAsync(id, player);
 
-    lobby.CurrentPlayers -= 1;
-
-    await db.SaveChangesAsync();
-
-    return TypedResults.NoContent();
+    return result switch
+    {
+        LeaveResult.LobbyNotFound => TypedResults.NotFound("Lobby not found"),
+        LeaveResult.PlayerNotFound => TypedResults.NotFound("Player not found"),
+        LeaveResult.LeftLobby => TypedResults.NoContent(),
+        _ => TypedResults.StatusCode(500)
+    };
 }
 
 app.Run();

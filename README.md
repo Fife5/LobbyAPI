@@ -1,6 +1,6 @@
 # LobbyAPI
 
-A simple API which aim to manage a player lobby inside a database
+A simple API which aims to manage a player lobby inside a database
 <br>
 
 ## Overview
@@ -8,11 +8,13 @@ A simple API which aim to manage a player lobby inside a database
 Method | Route | Description
 | :--- | :--- | :--- |
 POST | /lobbies | Create a lobby
+DELETE | /lobbies/delete/{id} | Delete a lobby
 GET | /lobbies | List lobbies
 GET | /lobbies/{id} | Find a lobby
 POST | /lobbies/{id}/join | Join a lobby
 POST | /lobbies/{id}/leave | Leave a lobby
 
+See examples in LobbyAPI.http
 
 ## Installation
 1. Open your terminal:

@@ -9,6 +9,10 @@ Content-Type:application/json
 }
 ###
 
+DELETE {{LobbyAPI_HostAddress}}/lobbies/delete/1
+
+###
+
 GET {{LobbyAPI_HostAddress}}/lobbies/all
 
 ###
